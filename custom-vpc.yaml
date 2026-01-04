@@ -1,0 +1,194 @@
+Parameters:
+
+VPCCIDR:
+    Description: Enter Your VPC CIDR.
+    Type: String
+    Default: "10.20.0.0/16"
+
+SUBNET1CIDR:
+    Description: Enter Your VPC Subnet1 CIDR.
+    Type: String
+    Default: "10.20.1.0/24"
+
+SUBNET2CIDR:
+    Description: Enter Your VPC Subnet1 CIDR.
+    Type: String
+    Default: "10.20.2.0/24"
+
+SUBNET3CIDR:
+    Description: Enter Your VPC Subnet1 CIDR.
+    Type: String
+    Default: "10.20.3.0/24"
+
+SUBNET4CIDR:
+    Description: Enter Your VPC Subnet1 CIDR.
+    Type: String
+    Default: "10.20.4.0/24"
+
+AZ1:
+    Description: Enter Your AZ1 Name.
+    Type: String
+    Default: "ca-central-1a"
+
+AZ2:
+    Description: Enter Your AZ2 Name.
+    Type: String
+    Default: "ca-central-1b"
+
+SGName:
+    Description: Enter Your SG Name.
+    Type: String
+    Default: "TFPublicEC2SG"
+
+AMIID:
+    Description: Enter Your AMI ID Name.
+    Type: String
+    Default: "ami-085f043560da76e08"
+
+INSTANCETYPE:
+    Description: Enter Your INSTANCETYPE Name.
+    Type: String
+    Default: "t3.micro"
+
+KeyPairName:
+    Description: Enter Your Keypair Name.
+    Type: String
+    Default: "test"
+
+
+Resources:
+
+  CustomVPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VPCCIDR
+      EnableDnsSupport: 'true'
+      EnableDnsHostnames: 'true'
+      Tags:
+       - Key: stack
+         Value: production   
+
+  CustomIGW:
+   Type: AWS::EC2::InternetGateway
+   Properties:
+   Tags: 
+    - Tag
+
+  AttachGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+    VpcId:
+       Ref: CustomVPC
+    InternetGatewayId:
+       Ref: CustomIGW
+
+  CustomRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:  
+        Ref: CustomVPC
+      Tags:
+      - Key: stack
+        Value: production  
+
+  CustomRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayToInternet
+    Properties:
+       RouteTableId:
+         Ref: CustomRouteTable
+       DestinationCidrBlock: 0.0.0.0/0
+       GatewayId:
+         Ref: CustomIGW
+
+  CustomSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref CustomVPC
+      CidrBlock: !Ref SUBNET1CIDR
+      AvailabilityZone: !Ref AZ1
+      MapPublicIpOnLaunch: true
+      Tags:
+      - Key: stack
+        Value: production
+
+  CustomSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref CustomVPC
+      CidrBlock: !Ref SUBNET2CIDR
+      AvailabilityZone: !Ref AZ1
+      Tags:
+      - Key: stack
+        Value: production
+
+  CustomSubnet3:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref CustomVPC
+      CidrBlock: !Ref SUBNET3CIDR
+      AvailabilityZone: !Ref AZ2
+      MapPublicIpOnLaunch: true
+      Tags:
+      - Key: stack
+        Value: production
+
+  CustomSubnet4:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref CustomVPC
+      CidrBlock: !Ref SUBNET4CIDR
+      AvailabilityZone: !Ref AZ2
+      Tags:
+      - Key: stack
+        Value: production
+
+  CustomSubnet1RouteTableAss:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: CustomSubnet1
+      RouteTableId:
+        Ref: CustomRouteTable
+
+  CustomSubnet3RouteTableAss:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: CustomSubnet3
+      RouteTableId:
+        Ref: CustomRouteTable
+  
+  CustomSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+    GroupName: !Ref SGName
+    GroupDescription: Allow http to client host
+    VpcId: !Ref CustomVPC
+    SecurityGroupIngress:
+      - IpProtocol: tcp
+        FromPort: 80
+        ToPort: 80
+        CidrIp: 0.0.0.0/0
+    SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 80
+        ToPort: 80
+        CidrIp: 0.0.0.0/0
+
+  PublicEC2Instance: 
+    Type: AWS::EC2::Instance
+    Properties: 
+      ImageId: !Ref AMIID
+      KeyName: !Ref KeyPairName
+      SecurityGroups : !Ref CustomSG
+      SubnetId: !Ref CustomSubnet1
+      BlockDeviceMappings: 
+      - DeviceName: "/dev/sdm"
+        Ebs: 
+          VolumeType: "io1"
+          Iops: "200"
+          DeleteOnTermination: "false"
+          VolumeSize: "20"
+      - DeviceName: "/dev/sdk"
+        NoDevice: {}
